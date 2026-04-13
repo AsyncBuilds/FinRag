@@ -1,0 +1,14 @@
+[project]
+name = "finrag"
+version = "0.1.0"
+description = "Financial RAG system evaluated on FinanceBench - two approaches: traditional chunk-based retrieval and tree-based section routing"
+requires-python = ">=3.11"
+dependencies = [
+    "datasets>=4.0.0",
+    "docling>=2.80.0",
+    "docling-core>=2.0.0",
+    "openai>=1.0.0",
+    "opensearch-py>=3.0.0",
+    "sentence-transformers>=4.0.0",
+    "torch>=2.0.0",
+]

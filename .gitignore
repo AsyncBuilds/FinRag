@@ -1,0 +1,35 @@
+# Data
+pdfs/
+parsed_docs/
+v1/chunks/
+v1/chunks.jsonl
+v2/tree.db
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+*.egg-info/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Separate repo (financebench-parsed)
+parsing/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Claude Code
+.claude/
+
+# Env
+.env
+
+# Build
+uv.lock
+debug/
