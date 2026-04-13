@@ -1,6 +1,8 @@
 # FinRag
 
-What if, instead of chunking a document and searching by similarity, you just showed the LLM the table of contents and let it pick which sections to read? That's the core idea behind v2 of this project, and it scores 82% on FinanceBench - a jump from 64% with traditional chunk-based RAG. No vector database, no embeddings, just SQLite and an LLM that navigates document structure the way a human would.
+What if, instead of chunking a document and searching by similarity, you just showed the LLM the table of contents and let it pick which sections to read? 
+
+That's the core idea behind this project (v2), and it scores 82% on FinanceBench - a jump from 64% with traditional chunk-based RAG (v1). No vector database, no embeddings, just SQLite and an LLM that navigates document structure the way a human would.
 
 This repo contains both approaches, evaluated on [FinanceBench](https://huggingface.co/datasets/PatronusAI/financebench) (150 questions across 43 companies' SEC filings).
 
@@ -8,9 +10,11 @@ This repo contains both approaches, evaluated on [FinanceBench](https://huggingf
 
 **v1 - Traditional RAG (64.4%).** We started with the standard playbook: chunk documents by section, embed with BGE-large, index into OpenSearch with hybrid BM25+KNN search, rerank with a cross-encoder. It works reasonably well for straightforward metric lookups ("what was revenue in FY2023?") but falls apart on questions that need context from specific document sections - the kind where you'd flip to a particular part of the filing if you were reading it yourself.
 
-**Looking for better approaches.** We came across [PageIndex](https://github.com/VectifyAI/PageIndex) which achieves 98.7% on FinanceBench using a vectorless tree-indexing approach - impressive, but it works by making recursive LLM calls over the full document structure at query time. Their API costs [$0.02/query + $0.01/page for tree generation](https://docs.pageindex.ai/pricing), and for SEC filings that can run 200+ pages, the per-document cost adds up fast. More importantly, we wanted to understand *why* structure-based retrieval works better, not just use a hosted API.
+**Looking for better approaches.** We came across [PageIndex](https://github.com/VectifyAI/PageIndex) which claims to achieve 98.7% on FinanceBench using a vectorless tree-indexing approach. Impressive, but it works by making recursive LLM calls over the full document structure at query time. 
 
-**v2 - Tree-based section routing (82.0%).** We tried a much simpler version of the same idea. Instead of recursive LLM traversal, we just extract the heading hierarchy from each document into SQLite, clean up opaque headings ("Note 7" → "Note 7 - Goodwill and Intangible Assets"), and at query time show the LLM the heading tree so it can pick which sections to read. 
+Their API costs [$0.01/page for tree generation + token based additional cost for querying](https://docs.pageindex.ai/pricing), and for SEC filings that can run 200+ pages, the per-document cost adds up fast. More importantly, we wanted to understand *why* structure-based retrieval works better, not just use a hosted API.
+
+**v2 - Tree-based section routing (82.0%).** We tried a much simpler version of the same idea. Instead of recursive LLM traversal, we just extract the heading hierarchy from each document, clean up opaque headings ("Note 7" → "Note 7 - Goodwill and Intangible Assets") with a single LLM call per PDF, and at query time show the LLM the heading tree so it can pick which sections to read. 
 
 Ingestion needs just 2 LLM calls per PDF (not per page) - one to identify opaque headings, one to augment them. At query time, it averages around 3 LLM calls (filter extraction, section routing, answer generation), so the total cost per question is a fraction of what PageIndex uses. It's not as accurate as PageIndex's 98.7%, but this is a proof of concept - and the fact that such a simple system handles 82% of FinanceBench correctly suggests there's a lot of room to push this further, whether by improving the routing itself or combining it with a vector-based fallback for the tougher queries it can't handle on its own.
 
@@ -34,7 +38,7 @@ It would struggle with documents that have poor structure, ambiguous headings, o
 
 This is a proof of concept. 82% on FinanceBench with such a simple system is encouraging - it shows that structure-aware retrieval handles most scenarios well. The 18% it gets wrong are mostly edge cases that a more sophisticated system could address:
 
-- **Hybrid v1+v2.** Use v2's structural routing as the primary path, fall back to v1's embedding search when the router is uncertain or the question doesn't map cleanly to a section. This is probably the highest-impact improvement.
+- **Hybrid v1+v2.** Use v2's structural routing as the primary path, fall back to v1's embedding search when the router is uncertain or the question doesn't map cleanly to a section.
 - **Better heading augmentation.** Currently a single LLM call per document. Richer heading descriptions (using section content previews) would help the router pick better.
 - **Cross-document reasoning.** Neither approach handles questions that require comparing across multiple filings well.
 - **Section-level embeddings.** Embed entire sections alongside the tree - useful when headings alone aren't descriptive enough for routing.
