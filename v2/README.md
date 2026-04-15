@@ -2,7 +2,7 @@
 
 Instead of chunking and embedding, this approach uses the document's own heading structure to find relevant content. No vector database, no embeddings.
 
-**Accuracy: 82.0%** on FinanceBench (150 questions)
+**Accuracy: 82.0%** on FinanceBench (150 questions). 91% in 10-K category.
 
 ## How it works
 

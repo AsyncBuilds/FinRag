@@ -242,13 +242,34 @@ def find_sections_by_name(store: TreeStore, doc_ids: list[str],
     matched_ids = []
     for doc_id in doc_ids:
         sections = store.get_sections_for_doc(doc_id)
+        all_section_ids = {s["section_id"] for s in sections}
+
         for req_name in requested_names:
-            req_lower = req_name.lower().strip()
+            req_stripped = req_name.strip()
+            req_lower = req_stripped.lower()
+
+            # Direct section ID match (e.g. "GENERALMILLS_2022_10K::s_126")
+            if req_stripped in all_section_ids:
+                if req_stripped not in matched_ids:
+                    matched_ids.append(req_stripped)
+                continue
+
+            # Section ID embedded in text (e.g. "s_126" or "DOC::s_126")
+            sid_match = re.search(r'(\w+::s_\d+)', req_stripped)
+            if sid_match and sid_match.group(1) in all_section_ids:
+                if sid_match.group(1) not in matched_ids:
+                    matched_ids.append(sid_match.group(1))
+                continue
+
+            # Heading substring match
             for s in sections:
                 heading = (s.get("heading_augmented") or s["heading"]).lower()
                 if req_lower in heading or heading in req_lower:
-                    matched_ids.append(s["section_id"])
+                    if s["section_id"] not in matched_ids:
+                        matched_ids.append(s["section_id"])
                     break
+
+            # Note/Item number match
             note_match = re.search(r"note\s+(\d+)", req_lower)
             item_match = re.search(r"item\s+(\d+[a-z]?)", req_lower)
             for s in sections:
@@ -328,6 +349,14 @@ class TreeRetrievalPipeline:
         section_ids = route_query(self.client, question, self.store, doc_ids)
         print(f"  Router selected {len(section_ids)} sections")
 
+        # Log which documents the router picked sections from
+        by_doc = {}
+        for sid in section_ids:
+            doc_part = sid.split("::")[0] if "::" in sid else "unknown"
+            by_doc.setdefault(doc_part, []).append(sid)
+        for doc_part, sids in by_doc.items():
+            print(f"    {doc_part}: {len(sids)} sections {sids}")
+
         if not section_ids:
             return {
                 "answer": "INSUFFICIENT DATA - could not identify relevant sections.",
@@ -338,6 +367,16 @@ class TreeRetrievalPipeline:
 
         all_section_ids = set(section_ids)
         sections = self.store.get_sections_by_ids(list(all_section_ids))
+
+        # Log what was actually fetched from store
+        fetched_ids = {s["section_id"] for s in sections}
+        missing = all_section_ids - fetched_ids
+        if missing:
+            print(f"  WARNING: {len(missing)} section IDs not found in store: {missing}")
+        print(f"  Fetched {len(sections)} sections from store")
+        for s in sections:
+            heading = (s.get("heading_augmented") or s["heading"])[:60]
+            print(f"    [{s['section_id']}] {heading}")
 
         for iteration in range(1, MAX_ITERATIONS + 1):
             print(f"  Generation iteration {iteration}, {len(sections)} sections in context")

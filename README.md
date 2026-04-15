@@ -2,7 +2,7 @@
 
 What if, instead of chunking a document and searching by similarity, you just showed the LLM the table of contents and let it pick which sections to read? 
 
-That's the core idea behind this project (v2), and it scores 82% on FinanceBench - a jump from 64% with traditional chunk-based RAG (v1). No vector database, no embeddings, just SQLite and an LLM that navigates document structure the way a human would.
+That's the core idea behind this project (v2), and it scores 82% on FinanceBench (91% in 10-K category) - a jump from 64% with traditional chunk-based RAG (v1). No vector database, no embeddings, just SQLite and an LLM that navigates document structure the way a human would.
 
 This repo contains both approaches, evaluated on [FinanceBench](https://huggingface.co/datasets/PatronusAI/financebench) (150 questions across 43 companies' SEC filings).
 
@@ -14,14 +14,14 @@ This repo contains both approaches, evaluated on [FinanceBench](https://huggingf
 
 Their API costs [$0.01/page for tree generation + token based additional cost for querying](https://docs.pageindex.ai/pricing), and for SEC filings that can run 200+ pages, the per-document cost adds up fast. More importantly, we wanted to understand *why* structure-based retrieval works better, not just use a hosted API.
 
-**v2 - Tree-based section routing (82.0%).** We tried a much simpler version of the same idea. Instead of recursive LLM traversal, we just extract the heading hierarchy from each document, clean up opaque headings ("Note 7" → "Note 7 - Goodwill and Intangible Assets") with a single LLM call per PDF, and at query time show the LLM the heading tree so it can pick which sections to read. 
+**v2 - Tree-based section routing (82.0% overall, 91% for 10-K).** We tried a much simpler version of the same idea. Instead of recursive LLM traversal, we just extract the heading hierarchy from each document, clean up opaque headings ("Note 7" → "Note 7 - Goodwill and Intangible Assets") with a single LLM call per PDF, and at query time show the LLM the heading tree so it can pick which sections to read. 
 
 Ingestion needs just 2 LLM calls per PDF (not per page) - one to identify opaque headings, one to augment them. At query time, it averages around 3 LLM calls (filter extraction, section routing, answer generation), so the total cost per question is a fraction of what PageIndex uses. It's not as accurate as PageIndex's 98.7%, but this is a proof of concept - and the fact that such a simple system handles 82% of FinanceBench correctly suggests there's a lot of room to push this further, whether by improving the routing itself or combining it with a vector-based fallback for the tougher queries it can't handle on its own.
 
-| Approach | Accuracy | Infrastructure |
-|---|---|---|
-| [**v1** - Chunk + Hybrid Search](v1/) | 64.4% | OpenSearch, GPU for embeddings |
-| [**v2** - Tree-Based Routing](v2/) | 82.0% | SQLite only, no GPU |
+| Approach | Accuracy | Infrastructure                        |
+|---|---|---------------------------------------|
+| [**v1** - Chunk + Hybrid Search](v1/) | 64.4% | OpenSearch, Embedding                 |
+| [**v2** - Tree-Based Routing](v2/) | 82.0% | SQLite only, no Embedding or Vector DB |
 
 ## Why does structure-based retrieval work?
 
